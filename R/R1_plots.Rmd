@@ -1,0 +1,203 @@
+---
+title: "Lyskova_HW4"
+author: "Lyskova_Alisa"
+date: "9/29/2021"
+output: html_document
+---
+```{r}
+library(tidyverse)
+library(showtext)
+library(gghighlight)
+showtext_auto()
+font_add_google("Comfortaa")
+font_add_google("Staatliches")
+font_add_google("Nothing You Could Do")
+font_add_google("Text Me One")
+```
+
+## Задание 1. 
+```{r}
+df <- read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-08-11/avatar.csv')
+head(df)
+```
+
+```{r}
+df$book %>% as_factor() %>% levels()
+```
+
+```{r}
+df %>% filter(character != 'Scene Description') %>% mutate(N_words_replica = str_count(character_words, "\\w+")) %>% group_by(character) %>% summarise(N_words = sum(N_words_replica)) %>% arrange(desc(N_words)) %>% slice_head(n = 5)
+```
+
+```{r}
+df_bp <- df %>% filter(character == 'Sokka' | character == 'Aang' | character == 'Katara' | character == 'Zuko' | character == 'Toph') %>% mutate(N_words_replica = str_count(character_words, "\\s")) %>% mutate(across(book, factor, levels=c("Water","Earth","Fire"))) %>% group_by(book, chapter, character) %>% summarise(N_words_episode = sum(N_words_replica))
+head(df_bp, 10)
+```
+
+```{r}
+p1 <- ggplot(df_bp) +
+  geom_boxplot(aes(x = character, y = N_words_episode, color = character), outlier.size=2.5, outlier.shape = 4) +
+  facet_wrap(~ book) +
+  labs(title= 'The chattiest characters in Avatar Aang TV-series', 
+      subtitle = 'The average number of words ranged from 100 to 300.\n The most talkaive character of the first season is Aang', 
+      x = NULL,
+      y = 'Number of words spoken per episode') +
+  scale_color_manual(values=c("#00272B", "#A7CC00", "#FF6663", '#FF2ECC', '#A51080')) +
+  theme_bw() +
+  theme(text=element_text(size=16, family="Comfortaa"),
+        plot.title = element_text(hjust = 0.5, size = 22),
+        plot.subtitle = element_text(hjust = 0.5),
+        panel.grid.major.x = element_blank(),
+        panel.grid.minor.x = element_blank(), 
+        strip.background =element_rect(fill="#FF6663"),
+        legend.position = "none",
+        plot.background = element_rect(color = "black")) + 
+  geom_point(aes(x = character, y = N_words_episode, color = character), size = 1)
+
+p1
+```
+
+## Задание 2.
+
+```{r}
+df <- read.csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-04-06/soybean_use.csv')
+head(df)
+```
+
+```{r}
+df <- df %>% filter(entity %in% c("Africa", "Europe", "Asia", "Northern America", "South America", "Australia & New Zealand") & year > 1980 & year < 2014) %>% select(1, 4:6) %>% pivot_longer(!entity, names_to = "soy", values_to = "use")
+head(df)
+```
+
+```{r}
+df2 <- df %>% group_by(entity) %>% summarise(use_mean = mean(use)) %>% ungroup() %>% arrange(desc(use_mean))
+name <- df2 %>% pull(entity)
+df2
+```
+
+```{r}
+#search standard deviation
+df_sd <- df %>% group_by(entity, soy) %>% summarise(use_mean=mean(use), sd = sd(use)) %>% ungroup()
+df_sd$sd <- df_sd$sd * 0.75
+df_sd$entity <- factor(df_sd$entity, levels = name)
+head(df_sd)
+```
+
+```{r}
+p2 <- ggplot(df_sd, aes(x = entity, y = use_mean, fill = soy)) +
+  geom_bar(stat="identity", position=position_dodge(width = 0.9)) +
+  geom_errorbar(aes(ymin=use_mean-sd, ymax=use_mean+sd), width=.4, position=position_dodge(.9), colour='black', alpha=0.7, size=0.4) + 
+  scale_y_log10() +
+  labs(title='Average soy use in 1981-2013 on 6 continents', 
+      subtitle = 'Soy is used the most in processing. Asia is the continent with the highest using of soy', 
+      x = NULL,
+      y = 'Average soy use in 1981-2013') +
+  theme_bw() +
+  theme(legend.title = element_blank(),
+        text=element_text(size=20, family="Staatliches"),
+        axis.text.x = element_text(angle = 45, hjust=1),
+        plot.subtitle = element_text(size = 20),
+        plot.title = element_text(size = 28)) +
+  scale_fill_manual(values = c('#b49880', '#75b1a9', '#d9b44a'))
+
+p2
+```
+
+## Задание 3.
+```{r}
+df <- read_csv('https://raw.githubusercontent.com/tacookson/data/master/sakura-flowering/sakura-modern.csv')
+head(df)
+```
+
+```{r}
+df$station_name %>% as_factor() %>% levels()
+```
+
+
+```{r}
+df <- df %>% drop_na(full_bloom_doy)
+
+p3 <- ggplot(df, aes(year, full_bloom_doy, color = station_name)) +
+  geom_line() +
+  gghighlight(station_name == 'Sendai', use_direct_label = FALSE, unhighlighted_params = list(colour = alpha("#cceae7", 0.3))) +
+  theme_light() +
+  labs(title='Sakura Flowering in Sendai and other Japan cities',
+      x = 'Year',
+      y = 'Date of full flowering, in days since beginning of year') +
+  theme(legend.title = element_blank(),
+        legend.position = 'top',
+        legend.text = element_text(size=24),
+        text=element_text(size=18, family="Nothing You Could Do"),
+        plot.title = element_text(size = 32),
+        axis.text = element_text(size = 24)) +
+  scale_color_manual(values = '#ffb7c5')
+
+p3
+```
+
+## Задание 4.
+
+```{r}
+df <- read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-07-27/olympics.csv")
+
+df <- na.omit(df)
+
+df2 <- df %>% filter(year %in% c('2010', '2014'), !team %in% c('United States-1', 'United States-2', 'Switzerland-1', 'Russia-1', 'Latvia-1', 'Germany-2', 'Germany-1', 'China-2', 'China-1', 'Canada-2', 'Canada-1', 'Austria-1')) %>% group_by(team, year, medal) %>% summarise(count = n()) %>% ungroup() %>% arrange(desc(count))
+
+df2$medal <- factor(df2$medal, levels = c('Gold', 'Silver', 'Bronze'))
+head(df2)
+```
+
+```{r}
+p4 <- ggplot(df2, aes(x=count, y=team, fill=medal)) + 
+        geom_bar(stat="identity") +
+  facet_wrap(~ year) +
+  labs(title='Number of medals in Winter Olympics 2010 and 2014',
+      x = 'Number of medals',
+      y = 'Country') +
+  theme(panel.background = element_rect(fill = "white"), 
+        panel.grid.minor.x = element_line(color='#5c89bc'),
+        panel.grid.major.y = element_blank(),
+        strip.background =element_rect(fill="#5c89bc"),
+        strip.text = element_text(colour = 'white'),
+        legend.title = element_blank(),
+        text=element_text(size=26, family="Text Me One"),
+        plot.title = element_text(size = 32, hjust = 0.5),
+        plot.background = element_rect(color = "#5c89bc"),
+        legend.background = element_rect(fill="#5c89bc", 
+                                  size=0.5, linetype="solid"),
+        legend.position="top",
+        legend.text = element_text(colour="white", size=20), 
+        axis.text.y = element_text(size=16)) +
+  scale_fill_manual(values = c('#ffd700', '#c0c0c0', '#cd7f32'))
+
+p4 + theme(plot.margin = unit(c(10,10,10,10), "pt"))
+```
+
+## Задание 5.
+
+```{r}
+library(patchwork)
+```
+
+```{r, fig.width=14, fig.height=12}
+p_1 <- p1 +  theme(plot.margin = unit(c(10,20,0,20), "pt"))
+p_2 <- p2 + theme(plot.margin = unit(c(0,0,10,20), "pt"))
+p_3 <- p3 + theme(plot.margin = unit(c(0,150,0,0), "pt"))
+p_4 <- p4 + theme(plot.margin = unit(c(10,0,10,10), "pt"))
+combined_plot <- (p_1 | p_2) / (p_3 | p_4) + plot_annotation(
+  title = 'Homework 4', theme = theme(plot.title = element_text(size = 40)),
+  tag_levels = '1', tag_prefix = '# ') & theme(plot.tag = element_text(size = 45))
+
+ggsave(
+  filename = "combined_plot.png",
+  plot = combined_plot,          
+  width = 14,                    
+  height = 12,                    
+  units = "in",                  
+  dpi = 600
+)
+
+combined_plot
+```
+
